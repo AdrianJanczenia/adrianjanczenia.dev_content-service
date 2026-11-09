@@ -49,7 +49,7 @@ func (h *Handler) Handle(w http.ResponseWriter, r *http.Request) {
 	}
 	defer file.Close()
 
-	w.Header().Set("Content-Disposition", "attachment; filename=\"cv_adrian_janczenia.pdf\"")
+	w.Header().Set("Content-Disposition", "inline; filename=\"cv_adrian_janczenia.pdf\"")
 	w.Header().Set("Content-Type", "application/pdf")
 	w.Header().Set("Content-Length", strconv.FormatInt(size, 10))
 	_, _ = io.Copy(w, file)

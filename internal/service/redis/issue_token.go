@@ -10,13 +10,13 @@ import (
 )
 
 type issueScriptInput struct {
-	captchaID       string
-	language        string
-	candidate       string
-	passwordCorrect bool
-	tokenTTL        time.Duration
-	priorResult     string
-	priorToken      string
+	captchaID   string
+	language    string
+	candidate   string
+	codeCorrect bool
+	tokenTTL    time.Duration
+	priorResult string
+	priorToken  string
 }
 
 func (in issueScriptInput) keys() []string {
@@ -33,12 +33,12 @@ func (in issueScriptInput) keys() []string {
 }
 
 func (in issueScriptInput) args() []any {
-	passwordFlag := "0"
-	if in.passwordCorrect {
-		passwordFlag = "1"
+	codeFlag := "0"
+	if in.codeCorrect {
+		codeFlag = "1"
 	}
 	return []any{
-		passwordFlag,
+		codeFlag,
 		in.language,
 		in.candidate,
 		in.tokenTTL.Milliseconds(),
@@ -48,7 +48,7 @@ func (in issueScriptInput) args() []any {
 	}
 }
 
-func (c *Client) IssueToken(ctx context.Context, captchaID, lang, candidate string, passwordCorrect bool, ttl time.Duration) (cv_state.IssueStatus, string, error) {
+func (c *Client) IssueToken(ctx context.Context, captchaID, lang, candidate string, codeCorrect bool, ttl time.Duration) (cv_state.IssueStatus, string, error) {
 	if c.rdb == nil {
 		return "", "", fmt.Errorf("redis script client is not initialized")
 	}
@@ -56,13 +56,13 @@ func (c *Client) IssueToken(ctx context.Context, captchaID, lang, candidate stri
 	priorRaw, priorToken := "", ""
 	for range 4 {
 		input := issueScriptInput{
-			captchaID:       captchaID,
-			language:        lang,
-			candidate:       candidate,
-			passwordCorrect: passwordCorrect,
-			tokenTTL:        ttl,
-			priorResult:     priorRaw,
-			priorToken:      priorToken,
+			captchaID:   captchaID,
+			language:    lang,
+			candidate:   candidate,
+			codeCorrect: codeCorrect,
+			tokenTTL:    ttl,
+			priorResult: priorRaw,
+			priorToken:  priorToken,
 		}
 		result, err := issueTokenScript.Run(ctx, c.rdb, input.keys(), input.args()...).Slice()
 		if err != nil {

@@ -14,24 +14,19 @@ import (
 func TestValidateRequest(t *testing.T) {
 	task := NewValidateRequestTask(map[string]string{"pl": "cv.pdf"})
 	for _, tc := range []struct {
+		code string
 		lang string
 		id   string
 		want error
 	}{
-		{lang: "pl", id: "captcha"},
-		{lang: "en", id: "captcha", want: appErrors.ErrUnsupportedLanguage},
-		{lang: "pl", want: appErrors.ErrCaptchaNotFound},
+		{code: "valid", lang: "pl", id: "captcha"},
+		{code: "valid", lang: "en", id: "captcha", want: appErrors.ErrUnsupportedLanguage},
+		{code: "valid", lang: "pl", want: appErrors.ErrCaptchaNotFound},
+		{lang: "pl", id: "captcha", want: appErrors.ErrInvalidInput},
 	} {
-		if got := task.Execute(tc.lang, tc.id); got != tc.want {
-			t.Fatalf("Execute(%q, %q) = %v; want %v", tc.lang, tc.id, got, tc.want)
+		if got := task.Execute(tc.code, tc.lang, tc.id); got != tc.want {
+			t.Fatalf("Execute(%q, %q, %q) = %v; want %v", tc.code, tc.lang, tc.id, got, tc.want)
 		}
-	}
-}
-
-func TestComparePassword(t *testing.T) {
-	task := NewComparePasswordTask("correct")
-	if !task.Execute("correct") || task.Execute("wrong") {
-		t.Fatal("password comparison returned an incorrect result")
 	}
 }
 
@@ -87,7 +82,7 @@ func TestIssueTokenMapsRedisOutcomes(t *testing.T) {
 		{status: cv_state.Reused},
 		{status: cv_state.CaptchaNotFound, want: appErrors.ErrCaptchaNotFound},
 		{status: cv_state.CaptchaNotSolved, want: appErrors.ErrCaptchaNotSolved},
-		{status: cv_state.InvalidPassword, want: appErrors.ErrInvalidPassword},
+		{status: cv_state.InvalidCode, want: appErrors.ErrInvalidCode},
 		{status: cv_state.NoTriesLeft, want: appErrors.ErrNoTriesLeft},
 		{status: cv_state.UnsupportedLanguage, want: appErrors.ErrUnsupportedLanguage},
 		{status: cv_state.InvalidIssueState, want: appErrors.ErrInternalServerError},

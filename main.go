@@ -43,6 +43,7 @@ func main() {
 			serverErrors <- err
 		}
 	}()
+	go application.RunGrantExpiry(consumerCtx)
 
 	shutdownChannel := make(chan os.Signal, 1)
 	signal.Notify(shutdownChannel, syscall.SIGINT, syscall.SIGTERM)
