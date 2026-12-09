@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"strings"
 
-	api "github.com/AdrianJanczenia/adrianjanczenia.dev_content-service/internal/handler/cv_codes"
+	"github.com/AdrianJanczenia/adrianjanczenia.dev_content-service/internal/logic/api"
 )
 
 type Middleware struct {

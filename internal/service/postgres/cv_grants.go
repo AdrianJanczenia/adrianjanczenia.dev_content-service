@@ -19,7 +19,9 @@ func expirePending(ctx context.Context, tx pgx.Tx, codeID string) error {
 	if err != nil {
 		return err
 	}
+
 	var languages []string
+
 	for rows.Next() {
 		var lang string
 		if err := rows.Scan(&lang); err != nil {
@@ -30,22 +32,27 @@ func expirePending(ctx context.Context, tx pgx.Tx, codeID string) error {
 	}
 	err = rows.Err()
 	rows.Close()
+
 	if err != nil {
 		return err
 	}
+
 	if len(languages) == 0 {
 		return nil
 	}
+
 	if _, err := tx.Exec(ctx, `UPDATE cv_codes SET reserved_count = reserved_count - $2,
 		updated_at = now() WHERE id = $1`, codeID, len(languages)); err != nil {
 		return err
 	}
+
 	for _, lang := range languages {
 		if _, err := tx.Exec(ctx, `INSERT INTO cv_code_events (code_id, event_type, language)
 			VALUES ($1, 'expired', $2)`, codeID, lang); err != nil {
 			return err
 		}
 	}
+
 	return nil
 }
 
@@ -53,6 +60,7 @@ func commitReservationOutcome(ctx context.Context, tx pgx.Tx, outcome error) err
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("commit CV reservation cleanup: %w", err)
 	}
+
 	return outcome
 }
 
@@ -62,10 +70,12 @@ func (s *CVCodes) Reserve(ctx context.Context, codeID, captchaID, lang string, t
 		return fmt.Errorf("begin CV reservation: %w", err)
 	}
 	defer tx.Rollback(ctx)
+
 	var active bool
 	var expiresAt *time.Time
 	var maxDownloads *int
 	var downloads int
+
 	err = tx.QueryRow(ctx, `SELECT active, expires_at, max_downloads, download_count
 		FROM cv_codes WHERE id = $1 FOR UPDATE`, codeID).
 		Scan(&active, &expiresAt, &maxDownloads, &downloads)
@@ -78,9 +88,11 @@ func (s *CVCodes) Reserve(ctx context.Context, codeID, captchaID, lang string, t
 	if err := expirePending(ctx, tx, codeID); err != nil {
 		return fmt.Errorf("expire CV reservations: %w", err)
 	}
+
 	var priorCodeID, priorLang, state string
 	var priorDigest []byte
 	var grantExpiry time.Time
+
 	err = tx.QueryRow(ctx, `SELECT code_id, language, token_digest, state, expires_at
 		FROM cv_download_grants WHERE captcha_id = $1`, captchaID).
 		Scan(&priorCodeID, &priorLang, &priorDigest, &state, &grantExpiry)
@@ -108,13 +120,16 @@ func (s *CVCodes) Reserve(ctx context.Context, codeID, captchaID, lang string, t
 	if expiresAt != nil && !expiresAt.After(time.Now()) {
 		return commitReservationOutcome(ctx, tx, ErrCodeExpired)
 	}
+
 	var currentReserved int
 	if err := tx.QueryRow(ctx, `SELECT reserved_count FROM cv_codes WHERE id = $1`, codeID).Scan(&currentReserved); err != nil {
 		return fmt.Errorf("read CV reservation count: %w", err)
 	}
+
 	if maxDownloads != nil && downloads+currentReserved >= *maxDownloads {
 		return commitReservationOutcome(ctx, tx, ErrCodeLimit)
 	}
+
 	_, err = tx.Exec(ctx, `INSERT INTO cv_download_grants
 		(id, code_id, captcha_id, language, token_digest, state, expires_at)
 		VALUES ($1, $2, $3, $4, $5, 'pending', $6)`,
@@ -126,17 +141,21 @@ func (s *CVCodes) Reserve(ctx context.Context, codeID, captchaID, lang string, t
 		}
 		return fmt.Errorf("insert CV reservation: %w", err)
 	}
+
 	if _, err := tx.Exec(ctx, `UPDATE cv_codes SET reserved_count = reserved_count + 1,
 		updated_at = now() WHERE id = $1`, codeID); err != nil {
 		return fmt.Errorf("count CV reservation: %w", err)
 	}
+
 	if _, err := tx.Exec(ctx, `INSERT INTO cv_code_events (code_id, event_type, language)
 		VALUES ($1, 'reserved', $2)`, codeID, lang); err != nil {
 		return fmt.Errorf("record CV reservation: %w", err)
 	}
+
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("commit CV reservation: %w", err)
 	}
+
 	return nil
 }
 

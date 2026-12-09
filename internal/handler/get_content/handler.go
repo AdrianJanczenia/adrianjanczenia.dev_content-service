@@ -26,8 +26,7 @@ func NewHandler(process GetContentProcess) *Handler {
 func (h *Handler) Handle(ctx context.Context, req *contentv1.GetContentRequest) (*contentv1.GetContentResponse, error) {
 	content, err := h.getContentProcess.Process(ctx, req.GetLang())
 	if err != nil {
-		var appErr *appErrors.AppError
-		if errors.As(err, &appErr) {
+		if appErr, ok := errors.AsType[*appErrors.AppError](err); ok {
 			if errors.Is(appErr, appErrors.ErrContentNotFound) {
 				return nil, status.Error(codes.NotFound, appErr.Slug)
 			}

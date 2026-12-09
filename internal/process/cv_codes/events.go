@@ -29,18 +29,23 @@ func (p *EventsProcess) Process(ctx context.Context, id string, limit, offset in
 	if err := p.validateID.Execute(id); err != nil {
 		return Page[data.CVCodeEvent]{}, err
 	}
+
 	if err := p.validatePage.Execute(limit, offset); err != nil {
 		return Page[data.CVCodeEvent]{}, err
 	}
+
 	items, err := p.list.Execute(ctx, id, limit, offset)
 	if err != nil {
 		return Page[data.CVCodeEvent]{}, err
 	}
+
 	total, err := p.count.Execute(ctx, id)
 	if err != nil {
 		return Page[data.CVCodeEvent]{}, err
 	}
+
 	result := page(items, limit, offset)
 	result.Total = &total
+
 	return result, nil
 }

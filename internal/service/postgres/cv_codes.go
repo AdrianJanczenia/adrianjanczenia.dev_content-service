@@ -45,6 +45,7 @@ func NewCVCodes(pool *pgxpool.Pool) *CVCodes {
 
 func (s *CVCodes) FindID(ctx context.Context, digest []byte) (string, error) {
 	var id string
+
 	err := s.pool.QueryRow(ctx, `SELECT id FROM cv_codes WHERE code_digest = $1`, digest).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", nil
@@ -52,14 +53,17 @@ func (s *CVCodes) FindID(ctx context.Context, digest []byte) (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("find CV code: %w", err)
 	}
+
 	return id, nil
 }
 
 func scanCode(row pgx.Row) (data.CVCode, error) {
 	var code data.CVCode
+
 	err := row.Scan(&code.ID, &code.Note, &code.MaxDownloads, &code.DownloadCount,
 		&code.ReservedCount, &code.ExpiresAt, &code.Active, &code.CreatedAt,
 		&code.UpdatedAt, &code.DeactivatedAt)
+
 	return code, err
 }
 
@@ -69,6 +73,7 @@ func (s *CVCodes) Create(ctx context.Context, input NewCVCode) (data.CVCode, err
 		return data.CVCode{}, fmt.Errorf("begin CV code creation: %w", err)
 	}
 	defer tx.Rollback(ctx)
+
 	code, err := scanCode(tx.QueryRow(ctx, `INSERT INTO cv_codes
 		(id, code_digest, note, max_downloads, expires_at, created_by)
 		VALUES ($1, $2, $3, $4, $5, $6) RETURNING `+codeColumns,
@@ -80,13 +85,16 @@ func (s *CVCodes) Create(ctx context.Context, input NewCVCode) (data.CVCode, err
 		}
 		return data.CVCode{}, fmt.Errorf("insert CV code: %w", err)
 	}
+
 	if _, err := tx.Exec(ctx, `INSERT INTO cv_code_events (code_id, event_type, actor_id)
 		VALUES ($1, 'created', $2)`, input.ID, input.ActorID); err != nil {
 		return data.CVCode{}, fmt.Errorf("record CV code creation: %w", err)
 	}
+
 	if err := tx.Commit(ctx); err != nil {
 		return data.CVCode{}, fmt.Errorf("commit CV code creation: %w", err)
 	}
+
 	return code, nil
 }
 
@@ -104,7 +112,9 @@ func (s *CVCodes) List(ctx context.Context, limit, offset int, status string) ([
 		return nil, fmt.Errorf("list CV codes: %w", err)
 	}
 	defer rows.Close()
+
 	codes := make([]data.CVCode, 0, limit+1)
+
 	for rows.Next() {
 		code, err := scanCode(rows)
 		if err != nil {
@@ -115,6 +125,7 @@ func (s *CVCodes) List(ctx context.Context, limit, offset int, status string) ([
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate CV codes: %w", err)
 	}
+
 	return codes, nil
 }
 
@@ -124,7 +135,9 @@ func (s *CVCodes) Deactivate(ctx context.Context, id, actorID string) (data.CVCo
 		return data.CVCode{}, fmt.Errorf("begin CV code deactivation: %w", err)
 	}
 	defer tx.Rollback(ctx)
+
 	var active bool
+
 	if err := tx.QueryRow(ctx, `SELECT active FROM cv_codes WHERE id = $1 FOR UPDATE`, id).Scan(&active); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return data.CVCode{}, ErrCodeNotFound
@@ -132,6 +145,7 @@ func (s *CVCodes) Deactivate(ctx context.Context, id, actorID string) (data.CVCo
 		return data.CVCode{}, fmt.Errorf("load CV code: %w", err)
 	}
 	var code data.CVCode
+
 	if active {
 		revoked, err := tx.Exec(ctx, `UPDATE cv_download_grants SET state = 'revoked'
 			WHERE code_id = $1 AND state = 'pending'`, id)
@@ -154,27 +168,33 @@ func (s *CVCodes) Deactivate(ctx context.Context, id, actorID string) (data.CVCo
 			return data.CVCode{}, fmt.Errorf("read deactivated CV code: %w", err)
 		}
 	}
+
 	if err := tx.Commit(ctx); err != nil {
 		return data.CVCode{}, fmt.Errorf("commit CV code deactivation: %w", err)
 	}
+
 	return code, nil
 }
 
 func (s *CVCodes) Events(ctx context.Context, id string, limit, offset int) ([]data.CVCodeEvent, error) {
 	var exists bool
+
 	if err := s.pool.QueryRow(ctx, `SELECT true FROM cv_codes WHERE id = $1`, id).Scan(&exists); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, ErrCodeNotFound
 		}
 		return nil, fmt.Errorf("find CV code: %w", err)
 	}
+
 	rows, err := s.pool.Query(ctx, `SELECT id, event_type, actor_id::text, language, occurred_at
 		FROM cv_code_events WHERE code_id = $1 ORDER BY occurred_at DESC, id DESC LIMIT $2 OFFSET $3`, id, limit+1, offset)
 	if err != nil {
 		return nil, fmt.Errorf("list CV code events: %w", err)
 	}
 	defer rows.Close()
+
 	events := make([]data.CVCodeEvent, 0, limit+1)
+
 	for rows.Next() {
 		var event data.CVCodeEvent
 		if err := rows.Scan(&event.ID, &event.EventType, &event.ActorID, &event.Language, &event.OccurredAt); err != nil {
@@ -185,13 +205,16 @@ func (s *CVCodes) Events(ctx context.Context, id string, limit, offset int) ([]d
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("iterate CV code events: %w", err)
 	}
+
 	return events, nil
 }
 
 func (s *CVCodes) CountEvents(ctx context.Context, id string) (int, error) {
 	var total int
+
 	if err := s.pool.QueryRow(ctx, `SELECT count(*) FROM cv_code_events WHERE code_id = $1`, id).Scan(&total); err != nil {
 		return 0, fmt.Errorf("count CV code events: %w", err)
 	}
+
 	return total, nil
 }

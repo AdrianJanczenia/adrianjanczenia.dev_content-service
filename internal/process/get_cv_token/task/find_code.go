@@ -28,9 +28,11 @@ func (t *FindCodeTask) Execute(ctx context.Context, code string) (string, error)
 	if err != nil {
 		return "", appErrors.ErrInternalServerError
 	}
+
 	id, err := t.finder.FindID(ctx, digest)
 	if err != nil {
 		return "", appErrors.ErrInternalServerError
 	}
+
 	return id, nil
 }

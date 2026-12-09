@@ -17,6 +17,7 @@ func NewPrepareCodeTask(encodedKey string) (*PrepareCodeTask, error) {
 	if err != nil || len(key) != 32 {
 		return nil, errors.New("invalid CV code key")
 	}
+
 	return &PrepareCodeTask{key: key}, nil
 }
 
@@ -28,8 +29,10 @@ func (t *PrepareCodeTask) Execute(code string) (string, []byte, error) {
 		}
 		code = "CV-" + base64.RawURLEncoding.EncodeToString(random[:])
 	}
+
 	mac := hmac.New(sha256.New, t.key)
 	_, _ = mac.Write([]byte("cv-code:v1:"))
 	_, _ = mac.Write([]byte(code))
+
 	return code, mac.Sum(nil), nil
 }

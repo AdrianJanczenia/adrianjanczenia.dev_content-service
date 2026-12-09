@@ -30,10 +30,12 @@ type Page[T any] struct {
 
 func page[T any](items []T, limit, offset int) Page[T] {
 	result := Page[T]{Items: items}
+
 	if len(items) > limit {
 		result.Items = items[:limit]
 		next := offset + limit
 		result.NextOffset = &next
 	}
+
 	return result
 }

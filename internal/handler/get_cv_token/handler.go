@@ -44,8 +44,7 @@ func (c *Handler) Handle(ctx context.Context, d amqp091.Delivery) (any, error) {
 
 	response := responsePayload{}
 	if err != nil {
-		var appErr *appErrors.AppError
-		if errors.As(err, &appErr) {
+		if appErr, ok := errors.AsType[*appErrors.AppError](err); ok {
 			response.Error = appErr.Slug
 		} else {
 			response.Error = appErrors.ErrInternalServerError.Slug

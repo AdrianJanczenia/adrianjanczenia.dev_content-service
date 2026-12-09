@@ -28,13 +28,16 @@ func (p *ListProcess) Process(ctx context.Context, limit, offset int, rawStatus 
 	if err := p.validate.Execute(limit, offset); err != nil {
 		return Page[data.CVCode]{}, err
 	}
+
 	status, err := p.validateStatus.Execute(rawStatus)
 	if err != nil {
 		return Page[data.CVCode]{}, err
 	}
+
 	items, err := p.list.Execute(ctx, limit, offset, status)
 	if err != nil {
 		return Page[data.CVCode]{}, err
 	}
+
 	return page(items, limit, offset), nil
 }

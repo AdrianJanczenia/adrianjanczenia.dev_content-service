@@ -9,12 +9,12 @@ import (
 	"strings"
 	"time"
 
+	apiCVCodes "github.com/AdrianJanczenia/adrianjanczenia.dev_content-service/internal/logic/api"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"google.golang.org/grpc"
 
 	"github.com/AdrianJanczenia/adrianjanczenia.dev_content-service/api/proto/v1"
 	handlerCreateCVCode "github.com/AdrianJanczenia/adrianjanczenia.dev_content-service/internal/handler/create_cv_code"
-	apiCVCodes "github.com/AdrianJanczenia/adrianjanczenia.dev_content-service/internal/handler/cv_codes"
 	handlerDeactivateCVCode "github.com/AdrianJanczenia/adrianjanczenia.dev_content-service/internal/handler/deactivate_cv_code"
 	handlerDownloadCV "github.com/AdrianJanczenia/adrianjanczenia.dev_content-service/internal/handler/download_cv"
 	handlerGetContent "github.com/AdrianJanczenia/adrianjanczenia.dev_content-service/internal/handler/get_content"
@@ -49,12 +49,15 @@ func Build(cfg *registry.Config) (*App, error) {
 	if cfg == nil || cfg.Infrastructure.Retry.MaxAttempts < 1 || cfg.Infrastructure.Retry.DelaySeconds < 0 || cfg.Cv.TokenTTL <= 0 || len(cfg.Cv.Files) == 0 || cfg.Server.HTTPPort == "" || cfg.Server.GRPCPort == "" || cfg.Redis.URL == "" || cfg.RabbitMQ.URL == "" || cfg.RabbitMQ.Topology.Queues["cv_requests"].Name == "" || cfg.Postgres.Host == "" || cfg.Postgres.Port == 0 || cfg.Postgres.Database == "" || cfg.Postgres.User == "" || cfg.Postgres.Password == "" || len(cfg.AdminAPI.Token) < 32 {
 		return nil, fmt.Errorf("invalid content-service configuration")
 	}
+
 	prepareCodeTask, err := taskCVCodes.NewPrepareCodeTask(cfg.Cv.CodeHashKey)
 	if err != nil {
 		return nil, err
 	}
+
 	pgCtx, pgCancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer pgCancel()
+
 	pool, err := servicePostgres.NewClient(pgCtx, servicePostgres.Config{
 		Host: cfg.Postgres.Host, Port: cfg.Postgres.Port, Database: cfg.Postgres.Database,
 		User: cfg.Postgres.User, Password: cfg.Postgres.Password, SSLMode: cfg.Postgres.SSLMode,
@@ -62,16 +65,19 @@ func Build(cfg *registry.Config) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	if err := servicePostgres.Migrate(pgCtx, pool); err != nil {
 		pool.Close()
 		return nil, err
 	}
 	cleanupPostgres := true
+
 	defer func() {
 		if cleanupPostgres {
 			pool.Close()
 		}
 	}()
+
 	maxRetries := cfg.Infrastructure.Retry.MaxAttempts
 	retryDelay := cfg.Infrastructure.Retry.DelaySeconds
 
@@ -96,7 +102,9 @@ func Build(cfg *registry.Config) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	cleanupRedis := true
+
 	defer func() {
 		if cleanupRedis {
 			_ = redisClient.Close()
@@ -117,7 +125,9 @@ func Build(cfg *registry.Config) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	cleanupRabbit := true
+
 	defer func() {
 		if cleanupRabbit {
 			_ = rabbitBroker.Shutdown()
@@ -152,6 +162,7 @@ func Build(cfg *registry.Config) (*App, error) {
 		taskDownloadCv.NewOpenFileTask(cfg.Cv.Files),
 		redeemTokenTask,
 	)
+
 	validateID := taskCVCodes.NewValidateIDTask()
 	validatePage := taskCVCodes.NewValidatePageTask()
 	createCodeProcess := processCVCodes.NewCreateProcess(
@@ -247,26 +258,31 @@ func (a *App) RunGRPC() error {
 		return err
 	}
 	log.Printf("INFO: gRPC server listening on %s", lis.Addr().String())
+
 	return a.grpcServer.Serve(lis)
 }
 
 func (a *App) RunHTTP() error {
 	log.Printf("INFO: HTTP server listening on %s", a.httpServer.Addr)
+
 	return a.httpServer.ListenAndServe()
 }
 
 func (a *App) RunRabbitMQConsumers(ctx context.Context) error {
 	log.Println("INFO: starting RabbitMQ consumers")
+
 	return a.rabbitBroker.Start(ctx)
 }
 
 func (a *App) Shutdown(ctx context.Context) {
 	log.Println("INFO: shutting down servers...")
+
 	stopped := make(chan struct{})
 	go func() {
 		a.grpcServer.GracefulStop()
 		close(stopped)
 	}()
+
 	select {
 	case <-stopped:
 	case <-ctx.Done():

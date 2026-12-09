@@ -25,8 +25,10 @@ func (p *DeactivateProcess) Process(ctx context.Context, id, actorID string) (da
 	if err := p.validate.Execute(id); err != nil {
 		return data.CVCode{}, err
 	}
+
 	if err := p.validate.Execute(actorID); err != nil {
 		return data.CVCode{}, err
 	}
+
 	return p.deactivate.Execute(ctx, id, actorID)
 }

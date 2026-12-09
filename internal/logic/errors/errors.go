@@ -16,6 +16,7 @@ func (e *AppError) Error() string {
 	if e.Err != nil {
 		return e.Err.Error()
 	}
+
 	return e.Slug
 }
 
@@ -85,6 +86,7 @@ func FromSlug(slug string) *AppError {
 
 func WriteJSON(w http.ResponseWriter, err error) {
 	var appErr *AppError
+
 	if !errors.As(err, &appErr) {
 		appErr = ErrInternalServerError
 	}

@@ -25,6 +25,7 @@ func NewClient(ctx context.Context, cfg Config) (*pgxpool.Pool, error) {
 		Host:   cfg.Host + ":" + strconv.Itoa(int(cfg.Port)),
 		Path:   "/" + cfg.Database,
 	}
+
 	query := address.Query()
 	query.Set("sslmode", cfg.SSLMode)
 	address.RawQuery = query.Encode()
@@ -33,14 +34,18 @@ func NewClient(ctx context.Context, cfg Config) (*pgxpool.Pool, error) {
 	if err != nil {
 		return nil, fmt.Errorf("invalid PostgreSQL connection configuration")
 	}
+
 	poolConfig.MaxConns = 5
+
 	pool, err := pgxpool.NewWithConfig(ctx, poolConfig)
 	if err != nil {
 		return nil, fmt.Errorf("initialize PostgreSQL pool: %w", err)
 	}
+
 	if err := pool.Ping(ctx); err != nil {
 		pool.Close()
 		return nil, fmt.Errorf("connect to PostgreSQL: %w", err)
 	}
+
 	return pool, nil
 }

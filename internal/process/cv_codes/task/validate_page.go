@@ -12,5 +12,6 @@ func (t *ValidatePageTask) Execute(limit, offset int) error {
 	if limit < 1 || limit > 100 || offset < 0 || offset > 100_000 {
 		return cv_codes.ErrInvalidInput
 	}
+
 	return nil
 }

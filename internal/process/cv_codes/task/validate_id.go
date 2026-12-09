@@ -15,5 +15,6 @@ func (t *ValidateIDTask) Execute(id string) error {
 	if _, err := uuid.Parse(id); err != nil {
 		return cv_codes.ErrInvalidInput
 	}
+
 	return nil
 }

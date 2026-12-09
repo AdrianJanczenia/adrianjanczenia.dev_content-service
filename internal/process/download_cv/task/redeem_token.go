@@ -22,17 +22,22 @@ type RedeemTokenTask struct {
 
 func NewRedeemTokenTask(redeemer GrantRedeemer, encodedKey string) (*RedeemTokenTask, error) {
 	key, err := base64.StdEncoding.DecodeString(encodedKey)
+
 	if err != nil || len(key) != 32 {
 		return nil, errors.New("invalid CV grant key")
 	}
+
 	return &RedeemTokenTask{redeemer: redeemer, key: key}, nil
 }
 
 func (t *RedeemTokenTask) Execute(ctx context.Context, token, lang string) error {
 	mac := hmac.New(sha256.New, t.key)
+
 	_, _ = mac.Write([]byte("cv-token:v1:"))
 	_, _ = mac.Write([]byte(token))
+
 	err := t.redeemer.Redeem(ctx, mac.Sum(nil), lang)
+
 	switch {
 	case err == nil:
 		return nil

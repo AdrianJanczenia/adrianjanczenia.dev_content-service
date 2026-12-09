@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"time"
 
-	api "github.com/AdrianJanczenia/adrianjanczenia.dev_content-service/internal/handler/cv_codes"
+	"github.com/AdrianJanczenia/adrianjanczenia.dev_content-service/internal/logic/api"
 	"github.com/AdrianJanczenia/adrianjanczenia.dev_content-service/internal/process/cv_codes"
 )
 
@@ -31,23 +31,28 @@ func (h *Handler) Handle(w http.ResponseWriter, r *http.Request) {
 			&api.APIError{Code: "unsupported_media_type", Message: "Use application/json."})
 		return
 	}
+
 	var input struct {
 		Code         string     `json:"code"`
 		Note         string     `json:"note"`
 		MaxDownloads *int       `json:"maxDownloads"`
 		ExpiresAt    *time.Time `json:"expiresAt"`
 	}
+
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 16<<10))
+
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&input); err != nil {
 		api.WriteError(w, cv_codes.ErrInvalidInput)
 		return
 	}
+
 	var extra any
 	if err := decoder.Decode(&extra); err != io.EOF {
 		api.WriteError(w, cv_codes.ErrInvalidInput)
 		return
 	}
+
 	created, err := h.process.Process(r.Context(), cv_codes.CreateInput{
 		Code: input.Code, Note: input.Note, MaxDownloads: input.MaxDownloads,
 		ExpiresAt: input.ExpiresAt, ActorID: r.Header.Get("X-Admin-Actor"),
@@ -56,5 +61,6 @@ func (h *Handler) Handle(w http.ResponseWriter, r *http.Request) {
 		api.WriteError(w, err)
 		return
 	}
+
 	api.Write(w, http.StatusCreated, created, nil)
 }

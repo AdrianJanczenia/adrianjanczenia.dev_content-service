@@ -43,10 +43,12 @@ func (p *Process) Process(ctx context.Context, code, lang, captchaID string) (st
 	if err != nil {
 		return "", err
 	}
+
 	token, err := p.issueTokenTask.Execute(ctx, captchaID, lang, codeID != "")
 	if err != nil {
 		return "", err
 	}
+
 	if err := p.reserveGrantTask.Execute(ctx, codeID, captchaID, lang, token); err != nil {
 		return "", err
 	}

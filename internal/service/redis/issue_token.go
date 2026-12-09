@@ -21,9 +21,11 @@ type issueScriptInput struct {
 
 func (in issueScriptInput) keys() []string {
 	priorToken := in.candidate
+
 	if in.priorToken != "" {
 		priorToken = in.priorToken
 	}
+
 	return []string{
 		"captcha:" + in.captchaID,
 		"cv:result:" + in.captchaID,
@@ -34,9 +36,11 @@ func (in issueScriptInput) keys() []string {
 
 func (in issueScriptInput) args() []any {
 	codeFlag := "0"
+
 	if in.codeCorrect {
 		codeFlag = "1"
 	}
+
 	return []any{
 		codeFlag,
 		in.language,

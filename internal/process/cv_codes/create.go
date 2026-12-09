@@ -32,10 +32,12 @@ func (p *CreateProcess) Process(ctx context.Context, input CreateInput) (Created
 	if err := p.validate.Execute(input); err != nil {
 		return Created{}, err
 	}
+
 	secret, digest, err := p.prepare.Execute(input.Code)
 	if err != nil {
 		return Created{}, err
 	}
+
 	code, err := p.create.Execute(ctx, postgres.NewCVCode{
 		ID: uuid.NewString(), Digest: digest, Note: input.Note,
 		MaxDownloads: input.MaxDownloads, ExpiresAt: input.ExpiresAt, ActorID: input.ActorID,
@@ -43,5 +45,6 @@ func (p *CreateProcess) Process(ctx context.Context, input CreateInput) (Created
 	if err != nil {
 		return Created{}, err
 	}
+
 	return Created{Code: code, Secret: secret}, nil
 }

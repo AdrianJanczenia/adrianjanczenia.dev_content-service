@@ -57,5 +57,6 @@ func (t *IssueTokenTask) Execute(ctx context.Context, captchaID, lang string, co
 			return "", errors.ErrInternalServerError
 		}
 	}
+
 	return "", errors.ErrInternalServerError
 }

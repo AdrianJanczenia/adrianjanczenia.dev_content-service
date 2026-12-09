@@ -1,4 +1,4 @@
-package cv_codes
+package api
 
 import (
 	"encoding/json"
@@ -43,18 +43,22 @@ func WriteError(w http.ResponseWriter, err error) {
 
 func Pagination(r *http.Request) (int, int, error) {
 	limit, offset := 50, 0
+
 	var err error
+
 	if raw := r.URL.Query().Get("limit"); raw != "" {
 		limit, err = strconv.Atoi(raw)
 		if err != nil {
 			return 0, 0, cv_codes.ErrInvalidInput
 		}
 	}
+
 	if raw := r.URL.Query().Get("offset"); raw != "" {
 		offset, err = strconv.Atoi(raw)
 		if err != nil {
 			return 0, 0, cv_codes.ErrInvalidInput
 		}
 	}
+
 	return limit, offset, nil
 }

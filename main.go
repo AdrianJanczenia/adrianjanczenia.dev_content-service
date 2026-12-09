@@ -19,6 +19,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("FATAL: could not load configuration: %v", err)
 	}
+
 	application, err := app.Build(cfg)
 	if err != nil {
 		log.Fatalf("FATAL: could not build application: %v", err)

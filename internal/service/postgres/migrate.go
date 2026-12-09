@@ -38,17 +38,21 @@ func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
 	if err != nil {
 		return fmt.Errorf("read migrations: %w", err)
 	}
+
 	for _, entry := range entries {
 		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".sql") {
 			continue
 		}
+
 		body, err := migrationFiles.ReadFile("migrations/" + entry.Name())
 		if err != nil {
 			return fmt.Errorf("read migration %s: %w", entry.Name(), err)
 		}
+
 		sum := sha256.Sum256(body)
 		checksum := hex.EncodeToString(sum[:])
 		var appliedChecksum string
+
 		err = tx.QueryRow(ctx, "SELECT checksum FROM schema_migrations WHERE version = $1", entry.Name()).Scan(&appliedChecksum)
 		if err == nil {
 			if appliedChecksum != checksum {
@@ -59,9 +63,11 @@ func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
 		if !errors.Is(err, pgx.ErrNoRows) {
 			return fmt.Errorf("check migration %s: %w", entry.Name(), err)
 		}
+
 		if _, err := tx.Exec(ctx, string(body)); err != nil {
 			return fmt.Errorf("apply migration %s: %w", entry.Name(), err)
 		}
+
 		if _, err := tx.Exec(ctx, "INSERT INTO schema_migrations (version, checksum) VALUES ($1, $2)", entry.Name(), checksum); err != nil {
 			return fmt.Errorf("record migration %s: %w", entry.Name(), err)
 		}
@@ -69,5 +75,6 @@ func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
 	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("commit migrations: %w", err)
 	}
+
 	return nil
 }

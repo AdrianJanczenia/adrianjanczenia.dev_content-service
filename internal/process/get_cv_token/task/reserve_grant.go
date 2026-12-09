@@ -27,14 +27,18 @@ func NewReserveGrantTask(reserver GrantReserver, encodedKey string, ttl time.Dur
 	if err != nil || len(key) != 32 || ttl <= 0 {
 		return nil, errors.New("invalid CV grant configuration")
 	}
+
 	return &ReserveGrantTask{reserver: reserver, key: key, ttl: ttl}, nil
 }
 
 func (t *ReserveGrantTask) Execute(ctx context.Context, codeID, captchaID, lang, token string) error {
 	mac := hmac.New(sha256.New, t.key)
+
 	_, _ = mac.Write([]byte("cv-token:v1:"))
 	_, _ = mac.Write([]byte(token))
+
 	err := t.reserver.Reserve(ctx, codeID, captchaID, lang, mac.Sum(nil), t.ttl)
+
 	switch {
 	case err == nil:
 		return nil

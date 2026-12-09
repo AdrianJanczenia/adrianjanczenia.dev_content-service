@@ -12,6 +12,7 @@ func (t *ValidateStatusTask) Execute(status string) (string, error) {
 	if status == "" {
 		return "all", nil
 	}
+
 	switch status {
 	case "all", "active", "expired", "used", "inactive":
 		return status, nil
