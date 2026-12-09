@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/AdrianJanczenia/adrianjanczenia.dev_content-service/internal/logic/cv_state"
 	appErrors "github.com/AdrianJanczenia/adrianjanczenia.dev_content-service/internal/logic/errors"
+	"github.com/AdrianJanczenia/adrianjanczenia.dev_content-service/internal/service/postgres"
 )
 
 func TestOpenFile(t *testing.T) {
@@ -39,32 +39,33 @@ func TestOpenFile(t *testing.T) {
 }
 
 type fakeRedeemer struct {
-	status cv_state.RedeemStatus
-	err    error
+	err error
 }
 
-func (f *fakeRedeemer) RedeemToken(_ context.Context, token, lang string) (cv_state.RedeemStatus, error) {
-	if token != "token" || lang != "pl" {
-		return "", errors.New("unexpected redemption arguments")
+func (f *fakeRedeemer) Redeem(_ context.Context, digest []byte, lang string) error {
+	if len(digest) != 32 || lang != "pl" {
+		return errors.New("unexpected redemption arguments")
 	}
-	return f.status, f.err
+	return f.err
 }
 
-func TestRedeemTokenMapsRedisOutcomes(t *testing.T) {
+func TestRedeemTokenMapsGrantOutcomes(t *testing.T) {
 	for _, tc := range []struct {
-		status cv_state.RedeemStatus
-		err    error
-		want   error
+		err  error
+		want error
 	}{
-		{status: cv_state.Redeemed},
-		{status: cv_state.TokenNotFound, want: appErrors.ErrCVExpired},
-		{status: cv_state.WrongLanguage, want: appErrors.ErrUnsupportedLanguage},
-		{status: cv_state.InvalidRedeemState, want: appErrors.ErrInternalServerError},
-		{err: errors.New("redis unavailable"), want: appErrors.ErrInternalServerError},
+		{},
+		{err: postgres.ErrGrantExpired, want: appErrors.ErrCVExpired},
+		{err: postgres.ErrGrantLanguage, want: appErrors.ErrUnsupportedLanguage},
+		{err: errors.New("database unavailable"), want: appErrors.ErrInternalServerError},
 	} {
-		err := NewRedeemTokenTask(&fakeRedeemer{status: tc.status, err: tc.err}).Execute(context.Background(), "token", "pl")
+		task, err := NewRedeemTokenTask(&fakeRedeemer{err: tc.err}, "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=")
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = task.Execute(context.Background(), "token", "pl")
 		if err != tc.want {
-			t.Fatalf("status %q, Redis err %v: got %v; want %v", tc.status, tc.err, err, tc.want)
+			t.Fatalf("grant err %v: got %v; want %v", tc.err, err, tc.want)
 		}
 	}
 }

@@ -16,6 +16,7 @@ func (e *AppError) Error() string {
 	if e.Err != nil {
 		return e.Err.Error()
 	}
+
 	return e.Slug
 }
 
@@ -30,9 +31,12 @@ var (
 	ErrMethodNotAllowed    = &AppError{HTTPStatus: http.StatusMethodNotAllowed, Slug: "error_method_not_allowed"}
 	ErrInvalidInput        = &AppError{HTTPStatus: http.StatusBadRequest, Slug: "error_invalid_input"}
 	ErrUnsupportedLanguage = &AppError{HTTPStatus: http.StatusBadRequest, Slug: "error_unsupported_language"}
-	ErrInvalidPassword     = &AppError{HTTPStatus: http.StatusUnauthorized, Slug: "error_cv_auth"}
+	ErrInvalidCode         = &AppError{HTTPStatus: http.StatusUnauthorized, Slug: "error_cv_auth"}
 	ErrCVNotFound          = &AppError{HTTPStatus: http.StatusNotFound, Slug: "error_cv_not_found"}
 	ErrCVExpired           = &AppError{HTTPStatus: http.StatusGone, Slug: "error_cv_expired"}
+	ErrCVCodeExpired       = &AppError{HTTPStatus: http.StatusGone, Slug: "error_cv_code_expired"}
+	ErrCVCodeInactive      = &AppError{HTTPStatus: http.StatusGone, Slug: "error_cv_code_inactive"}
+	ErrCVCodeLimit         = &AppError{HTTPStatus: http.StatusGone, Slug: "error_cv_code_limit"}
 	ErrContentNotFound     = &AppError{HTTPStatus: http.StatusNotFound, Slug: "error_content_not_found"}
 	ErrCaptchaNotFound     = &AppError{HTTPStatus: http.StatusNotFound, Slug: "error_captcha_not_found"}
 	ErrCaptchaNotSolved    = &AppError{HTTPStatus: http.StatusForbidden, Slug: "error_captcha_not_solved"}
@@ -42,9 +46,15 @@ var (
 func FromSlug(slug string) *AppError {
 	switch slug {
 	case "error_cv_auth":
-		return ErrInvalidPassword
+		return ErrInvalidCode
 	case "error_cv_expired":
 		return ErrCVExpired
+	case "error_cv_code_expired":
+		return ErrCVCodeExpired
+	case "error_cv_code_inactive":
+		return ErrCVCodeInactive
+	case "error_cv_code_limit":
+		return ErrCVCodeLimit
 	case "error_cv_not_found":
 		return ErrCVNotFound
 	case "error_cv_server":
@@ -76,6 +86,7 @@ func FromSlug(slug string) *AppError {
 
 func WriteJSON(w http.ResponseWriter, err error) {
 	var appErr *AppError
+
 	if !errors.As(err, &appErr) {
 		appErr = ErrInternalServerError
 	}

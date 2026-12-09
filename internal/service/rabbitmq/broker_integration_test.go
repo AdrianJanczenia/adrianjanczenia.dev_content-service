@@ -19,6 +19,24 @@ import (
 	"github.com/rabbitmq/amqp091-go"
 )
 
+type integrationCodeFinder struct{}
+
+func (integrationCodeFinder) Execute(_ context.Context, code string) (string, error) {
+	if code == "test-only-code" {
+		return "test-code-id", nil
+	}
+	return "", nil
+}
+
+type integrationGrantReserver struct{}
+
+func (integrationGrantReserver) Execute(_ context.Context, codeID, _, _, _ string) error {
+	if codeID != "test-code-id" {
+		return context.Canceled
+	}
+	return nil
+}
+
 func TestCVTokenRPCWithRabbitMQAndRedis(t *testing.T) {
 	rabbitURL, redisURL := os.Getenv("RABBIT_TEST_URL"), os.Getenv("REDIS_TEST_URL")
 
@@ -102,8 +120,9 @@ func TestCVTokenRPCWithRabbitMQAndRedis(t *testing.T) {
 
 	process := processGetCVToken.NewProcess(
 		taskGetCVToken.NewValidateRequestTask(map[string]string{"pl": "unused"}),
-		taskGetCVToken.NewComparePasswordTask("test-only-password"),
+		integrationCodeFinder{},
 		taskGetCVToken.NewIssueTokenTask(tokenStore, taskGetCVToken.NewCreateTokenTask(), 30*time.Second),
+		integrationGrantReserver{},
 	)
 	broker.RegisterConsumer(queueName, 1, handlerGetCVToken.NewHandler(process).Handle)
 	workerCtx, cancelWorker := context.WithCancel(ctx)
@@ -121,7 +140,7 @@ func TestCVTokenRPCWithRabbitMQAndRedis(t *testing.T) {
 		}
 	}()
 
-	request, err := json.Marshal(map[string]string{"password": "test-only-password", "lang": "pl", "captchaId": id})
+	request, err := json.Marshal(map[string]string{"code": "test-only-code", "lang": "pl", "captchaId": id})
 	if err != nil {
 		t.Fatal(err)
 	}

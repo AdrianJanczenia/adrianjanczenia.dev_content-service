@@ -19,6 +19,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("FATAL: could not load configuration: %v", err)
 	}
+
 	application, err := app.Build(cfg)
 	if err != nil {
 		log.Fatalf("FATAL: could not build application: %v", err)
@@ -43,6 +44,7 @@ func main() {
 			serverErrors <- err
 		}
 	}()
+	go application.RunGrantExpiry(consumerCtx)
 
 	shutdownChannel := make(chan os.Signal, 1)
 	signal.Notify(shutdownChannel, syscall.SIGINT, syscall.SIGTERM)

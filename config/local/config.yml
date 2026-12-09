@@ -10,6 +10,16 @@ infrastructure:
 redis:
   url: "redis://:localpassword@172.20.0.13:6379/0"
 
+postgres:
+  host: ""
+  port: 5432
+  database: "content_service"
+  user: "content_service"
+  password: ""
+  sslMode: "disable"
+
+adminApi:
+  token: ""
 rabbitmq:
   url: "amqp://admin:admin@172.20.0.14:5672/"
   consumers:
@@ -39,7 +49,7 @@ content:
     en: "content/en.json"
 
 cv:
-  password: "pass"
+  codeHashKey: ""
   tokenTTLSeconds: 60
   files:
     pl: "/app/private/pl_cv.pdf"

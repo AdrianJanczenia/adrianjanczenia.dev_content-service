@@ -246,6 +246,10 @@
         "nodeFrontDetail": "GO / RENDEROWANIE HTML",
         "nodeGatewayTitle": "Brama API",
         "nodeGatewayDetail": "PRZEKAZYWANIE ŻĄDAŃ",
+        "nodeAdminTitle": "Panel administracyjny",
+        "nodeAdminDetail": "LOGOWANIE / KODY CV",
+        "nodePostgresTitle": "PostgreSQL",
+        "nodePostgresDetail": "KONTA / KODY CV",
         "nodeRabbitTitle": "RabbitMQ",
         "nodeRabbitDetail": "KOMUNIKATY / RPC",
         "nodeContentTitle": "Usługa treści",
@@ -266,7 +270,7 @@
         "reset": "Od początku",
         "all": "Cała strona",
         "allSubtitle": "Mapa systemu",
-        "mapDescription": "Wszystkie elementy tej strony i ich połączenia. Wybierz poszczególny komponent, aby dowiedzieć się więcej na jego temat.",
+        "mapDescription": "Usługi strony i panelu administracyjnego oraz ich połączenia. Kliknij komponent, aby poznać jego rolę.",
         "components": "KOMPONENTÓW",
         "ready": "Wybierz pierwszy krok. Każdy następny odblokuje się po wykonanej akcji.",
         "moving": "Pakiet przemierza połączenia między usługami…",
@@ -385,11 +389,12 @@
         },
         "cvtoken": {
           "single_use_cv_token": "Jednorazowy token do pobrania CV",
-          "cv_token_request_overview": "Brama API kieruje publiczne żądanie /api/cv-token do wewnętrznej ścieżki /api/v1/cv-request. Żądanie trafia następnie do usługi treści przez RabbitMQ.",
+          "cv_token_request_overview": "Brama API kieruje żądanie przez RabbitMQ do usługi treści. Ta sprawdza CAPTCHA w Redis i rezerwuje miejsce w limicie kodu w PostgreSQL.",
           "valid_input": "Poprawny kod i rozwiązana CAPTCHA",
           "wrong_access_code": "Błędny kod dostępu",
           "wrong_captcha": "CAPTCHA nie została rozwiązana",
           "expired_captcha": "Sesja CAPTCHA straciła ważność",
+          "code_limit_reached": "Limit pobrań kodu został wykorzystany",
           "request_a_token": "Poproś o token do pobrania CV",
           "gateway_sends_token_rpc": "Brama API przekazuje żądanie /api/v1/cv-request przez RabbitMQ.",
           "cv_form_submits_access_code": "Formularz wysyła kod dostępu i identyfikator rozwiązanej CAPTCHA.",
@@ -397,12 +402,18 @@
           "token_request_reaches_content": "Żądanie dociera do usługi treści.",
           "token_request_delivered_by_rpc": "RabbitMQ dostarcza żądanie i umożliwia odesłanie odpowiedzi (RPC).",
           "validate_and_store_state": "Sprawdź dane i zapisz token",
-          "issued_token_redis_state": "captcha:demo-id → usunięty; cv:token:tok_demo → pl:demo-id · TTL",
+          "issued_token_redis_state": "CAPTCHA zużyta; wynik wydania tokenu z krótkim TTL",
           "no_new_cv_token": "Token nie został wydany",
-          "captcha_and_code_are_valid": "Kod dostępu jest poprawny, a CAPTCHA została rozwiązana.",
+          "captcha_and_code_are_valid": "Kod istnieje, a CAPTCHA została rozwiązana; teraz trzeba sprawdzić limit i datę ważności.",
           "validation_denies_the_token": "Dane nie spełniają warunków wydania tokenu.",
-          "a_short_lived_token_is_ready": "Jednorazowy token jest gotowy i będzie ważny przez krótki czas.",
+          "a_short_lived_token_is_ready": "Token może zostać zwrócony dopiero po zapisaniu rezerwacji w PostgreSQL.",
           "invalid_input_does_not_issue_a_token": "Przy niepoprawnych danych nowy token nie powstaje.",
+          "reserve_download": "Zarezerwuj pobranie",
+          "reservation_state": "Rezerwacja oczekuje; licznik zajętych miejsc +1",
+          "limit_and_expiry_checked": "Transakcja sprawdza aktywność, datę wygaśnięcia i limit kodu.",
+          "reservation_committed": "Rezerwacja i zdarzenie trafiają do bazy razem; nieudana rezerwacja nie daje dostępu do PDF.",
+          "no_reservation": "Brak nowej rezerwacji",
+          "limit_rejected": "Limit kodu jest wykorzystany, więc PostgreSQL odmawia utworzenia rezerwacji.",
           "receive_result": "Odbierz wynik",
           "token_response_to_dialog": "Token wraca do okna pobierania CV.",
           "dialog_displays_generic_error": "Okno pokazuje błąd bez ujawniania szczegółów weryfikacji.",
@@ -410,7 +421,7 @@
         },
         "download": {
           "cv_file_download": "Pobranie pliku CV",
-          "download_order_overview": "Usługa treści najpierw otwiera właściwy plik PDF, a dopiero potem zużywa jednorazowy token w Redis. Po udanym pobraniu ponowienie tego samego żądania kończy się kodem 410.",
+          "download_order_overview": "Usługa treści najpierw otwiera plik PDF, a następnie atomowo realizuje rezerwację w PostgreSQL. Ponowienie żądania z tym samym tokenem kończy się kodem 410.",
           "download_and_retry": "Pobierz CV i spróbuj ponownie",
           "token_language_mismatch": "Język nie pasuje do tokenu",
           "expired_token": "Token stracił ważność",
@@ -419,21 +430,21 @@
           "gateway_calls_download_service": "Brama API wywołuje usługę treści przez HTTP.",
           "download_request_arrives": "Żądanie dociera do usługi pobierania CV.",
           "open_the_file": "Otwórz właściwy plik",
-          "file_failure_precedes_token_use": "Błąd otwarcia pliku występuje przed próbą zużycia tokenu.",
+          "file_failure_precedes_token_use": "Brak pliku występuje przed realizacją rezerwacji.",
           "the_file_is_ready_to_stream": "Plik jest gotowy do przesłania przeglądarce.",
-          "missing_pdf_preserves_token": "Brak pliku nie powoduje utraty tokenu.",
+          "missing_pdf_preserves_token": "Brak pliku nie realizuje rezerwacji; token nadal może być użyty przed wygaśnięciem.",
           "file_availability_is_checked_first": "Dostępność pliku jest sprawdzana jako pierwsza.",
           "return_file_error": "Zwróć błąd pliku",
-          "cv_token_tok_demo_retained": "cv:token:tok_demo → nadal istnieje",
-          "no_token_consumption_was_attempted": "Nie podjęto próby zużycia tokenu.",
+          "grant_remains_pending": "Rezerwacja nadal oczekuje",
+          "no_token_consumption_was_attempted": "Nie podjęto próby realizacji rezerwacji.",
           "the_error_returns_to_the_browser": "Informacja o błędzie wraca do przeglądarki.",
-          "check_token_in_redis": "Sprawdź token w Redis",
-          "cv_token_tok_demo_atomically_deleted": "cv:token:tok_demo → usunięty atomowo",
-          "key_missing": "Token nie istnieje w Redis",
-          "language_matches_token_is_consumed": "Język się zgadza, więc token zostaje zużyty.",
-          "language_mismatch_token_remains": "Język się nie zgadza, więc token pozostaje ważny.",
-          "the_token_expired_before_download": "Token stracił ważność przed pobraniem pliku.",
-          "atomic_token_validation": "Skrypt w Redis sprawdza token i podejmuje decyzję w jednej, atomowej operacji.",
+          "redeem_grant_in_postgres": "Zrealizuj rezerwację w PostgreSQL",
+          "grant_redeemed_and_counted": "Rezerwacja zrealizowana; licznik pobrań +1",
+          "grant_missing_or_expired": "Brak ważnej rezerwacji",
+          "language_matches_token_is_consumed": "Język się zgadza, więc rezerwacja zostaje zrealizowana.",
+          "language_mismatch_token_remains": "Język się nie zgadza, więc rezerwacja nie zostaje zrealizowana.",
+          "the_token_expired_before_download": "Rezerwacja wygasła przed pobraniem pliku.",
+          "atomic_grant_redemption": "Transakcja sprawdza język, datę i stan rezerwacji oraz zwiększa licznik rozpoczętych pobrań.",
           "receive_response": "Odbierz odpowiedź",
           "the_pdf_returns_as_a_stream": "Plik PDF jest przesyłany do przeglądarki.",
           "no_cv_is_sent": "Plik CV nie zostaje wysłany.",
@@ -442,15 +453,90 @@
           "retry_reaches_content_service": "To samo żądanie ponownie dociera do usługi treści.",
           "retry_reuses_token": "Druga próba używa tego samego tokenu.",
           "open_the_pdf_again": "Ponownie otwórz plik PDF",
-          "pdf_available_token_may_be_gone": "Plik nadal jest dostępny, ale jednorazowy token mógł już zostać zużyty.",
+          "pdf_available_token_may_be_gone": "Plik jest dostępny, ale rezerwacja mogła już zostać zrealizowana.",
           "retry_checks_pdf_before_token": "Również przy ponownej próbie usługa sprawdza plik przed tokenem.",
-          "check_consumed_token": "Sprawdź wcześniej użyty token",
-          "cv_token_tok_demo_absent": "cv:token:tok_demo → brak",
-          "the_token_was_already_consumed": "Token został zużyty podczas pierwszego pobrania.",
-          "consumed_token_missing_in_redis": "Redis nie znajduje już jednorazowego tokenu.",
+          "check_redeemed_grant": "Sprawdź zrealizowaną rezerwację",
+          "grant_already_redeemed": "Rezerwacja ma stan redeemed",
+          "the_token_was_already_consumed": "Rezerwacja została zrealizowana przy pierwszym pobraniu.",
+          "redeemed_grant_rejects_retry": "PostgreSQL odrzuca ponowną próbę użycia tego samego tokenu.",
           "receive_410_gone": "Odbierz kod 410: token już zużyty",
           "a_repeat_download_is_not_possible": "Ten sam token nie pozwala pobrać CV drugi raz.",
           "the_rejection_returns_to_the_browser": "Odmowa wraca do przeglądarki."
+        },
+        "adminlogin": {
+          "title": "Logowanie do panelu administracyjnego",
+          "overview": "Przeglądarka wysyła dane do oddzielnej usługi panelu. Ta ogranicza liczbę prób, weryfikuje hasło i aktualny kod TOTP, a po sukcesie tworzy sesję w Redis.",
+          "valid_credentials": "Poprawne hasło i TOTP",
+          "invalid_credentials": "Błędne hasło",
+          "too_many_attempts": "Przekroczony limit prób",
+          "submit_credentials": "Wyślij dane logowania",
+          "check_request_origin": "Panel sprawdza pochodzenie i format żądania.",
+          "login_request_reaches_admin": "Żądanie trafia do usługi panelu bez udziału publicznego front endu i bramy API.",
+          "check_attempt_limit": "Sprawdź limit prób",
+          "rate_limit_state": "Liczniki IP i nazwy użytkownika · TTL 15 min",
+          "rate_limit_decision": "Limit dotyczy adresu IP i nazwy użytkownika.",
+          "rate_limit_description": "Redis przechowuje krótkotrwałe liczniki prób; IP i nazwa użytkownika są haszowane w kluczach.",
+          "return_rate_limit": "Odrzuć nadmiar prób",
+          "no_session": "Sesja nie powstaje",
+          "reject_rate_limited": "Panel nie sprawdza danych konta po przekroczeniu limitu.",
+          "rate_limit_response": "Przeglądarka otrzymuje błąd 429 w formacie JSON.",
+          "load_account": "Odczytaj konto",
+          "database_only_reads_account": "Baza zwraca dane; weryfikacja odbywa się w usłudze panelu.",
+          "account_loaded_for_authentication": "Panel pobiera z PostgreSQL dane potrzebne do uwierzytelnienia.",
+          "verify_credentials": "Sprawdź hasło i TOTP",
+          "verify_in_admin": "Hasło i kod są porównywane w oddzielnym kroku aplikacji.",
+          "check_password_and_totp": "Akceptowany jest tylko kod TOTP z bieżącego okresu; nie można użyć go ponownie.",
+          "record_failure": "Zapisz nieudaną próbę",
+          "failure_event_state": "Zdarzenie login_failed dla istniejącego konta",
+          "no_session_created": "Nieprawidłowe dane nie tworzą sesji.",
+          "failure_event_description": "Historia uwierzytelniania zapisuje nieudaną próbę dla rozpoznanego konta.",
+          "return_unauthorized": "Zwróć błąd logowania",
+          "generic_login_error": "Odpowiedź nie ujawnia, który składnik logowania był błędny.",
+          "unauthorized_response": "Formularz pokazuje komunikat z odpowiedzi JSON i czyści pola.",
+          "record_success": "Zapisz udane logowanie",
+          "success_event_state": "Czas logowania i zdarzenie login_success",
+          "mark_login_success": "Zmiany konta są zapisywane w PostgreSQL.",
+          "success_recorded": "Panel zapisuje zdarzenie logowania i oznacza użyty okres TOTP.",
+          "create_session": "Utwórz sesję",
+          "session_state": "Sesja i token CSRF w jednym rekordzie",
+          "session_expiry": "30 min bezczynności; najwyżej 12 godzin od logowania.",
+          "session_description": "Redis w bazie 1 przechowuje sesję i jej token CSRF.",
+          "return_dashboard": "Otwórz dashboard",
+          "cookie_state": "Cookie sesji ograniczone do /admin",
+          "redirect_to_dashboard": "Odpowiedź JSON wskazuje adres dashboardu.",
+          "login_response": "Przeglądarka zapisuje cookie i przechodzi do panelu."
+        },
+        "admincodes": {
+          "title": "Zarządzanie kodami CV",
+          "overview": "Panel sprawdza sesję i rolę, a następnie korzysta z prywatnego API usługi treści. Kody, limity i historia są zapisywane w PostgreSQL.",
+          "create_code": "Dodaj kod",
+          "deactivate_code": "Dezaktywuj kod",
+          "view_history": "Zobacz historię",
+          "send_action": "Wyślij żądanie z panelu",
+          "action_goes_to_admin": "Przeglądarka wywołuje API panelu.",
+          "browser_uses_admin_api": "Operacja nie trafia przez publiczną bramę API.",
+          "check_session": "Sprawdź sesję",
+          "read_action_guard": "Odczyt historii wymaga ważnej sesji.",
+          "write_action_guard": "Zmiana wymaga także tokenu CSRF i kontroli pochodzenia.",
+          "session_and_csrf": "Panel odczytuje sesję z Redis i sprawdza wymagane zabezpieczenia żądania.",
+          "check_role": "Sprawdź rolę",
+          "authorize_user": "Dostęp mają tylko aktywne konta z uprawnioną rolą.",
+          "role_check_description": "Stan konta i rolę panel sprawdza w swojej bazie PostgreSQL.",
+          "call_content": "Wywołaj usługę treści",
+          "private_api_token": "Panel używa serwerowego tokenu API; przeglądarka go nie otrzymuje.",
+          "content_owns_codes": "Usługa treści jest właścicielem danych kodów CV.",
+          "store_or_read": "Zapisz lub odczytaj dane",
+          "inactive_code_state": "Kod nieaktywny; oczekujące rezerwacje cofnięte",
+          "created_code_state": "Kod, limit i zdarzenie utworzenia zapisane",
+          "create_atomically": "Kod i zdarzenie powstają w jednej transakcji.",
+          "deactivate_atomically": "Dezaktywacja, cofnięcie rezerwacji i zdarzenie są atomowe.",
+          "read_audit_history": "Zdarzenia są sortowane od najnowszego.",
+          "create_description": "Można ustawić notatkę, limit pobrań i datę wygaśnięcia; pusty limit oznacza brak ograniczenia.",
+          "deactivate_description": "Kod pozostaje w bazie, lecz nie daje już dostępu do CV.",
+          "history_description": "Historia pokazuje utworzenie, rezerwacje, pobrania, wygaśnięcia i dezaktywację.",
+          "return_result": "Odbierz wynik",
+          "json_to_browser": "Panel przekazuje do przeglądarki odpowiedź JSON z danymi.",
+          "result_description": "Kod jawny jest pokazany tylko po utworzeniu; późniejszy odczyt zwraca metadane i historię."
         },
         "route": {
           "unknown_route": "Nieznany adres",
@@ -472,20 +558,24 @@
           "verify_captcha": "Sprawdzenie odpowiedzi na CAPTCHA",
           "cv_access_request": "Prośba o dostęp do CV",
           "download_cv": "Pobranie CV",
+          "admin_login": "Logowanie do panelu",
+          "manage_cv_codes": "Zarządzanie kodami CV",
           "unknown_url": "Nieznany adres"
         },
         "components": {
           "browser": "Przeglądarka",
           "browser_responsibilities": "Wyświetla stronę, uruchamia JavaScript, wykonuje obliczenia zadania antybotowego i wysyła żądania z formularza CV.",
-          "caddy_responsibilities": "Przyjmuje ruch do strony, przekazuje go do front endu, dodaje nagłówki bezpieczeństwa i przekierowuje adres bez „www”. W lokalnym środowisku może być pominięty.",
+          "caddy_responsibilities": "Przyjmuje ruch do strony, kieruje portfolio do front endu, a /admin do oddzielnej usługi panelu. Dodaje nagłówki bezpieczeństwa i przekierowuje adres bez „www”. W lokalnym środowisku może być pominięty.",
           "frontend_responsibilities": "Usługa napisana w Go tworzy strony po stronie serwera, wybiera wersję polską lub angielską oraz obsługuje adresy strony, błędy i okno pobierania CV.",
           "gateway_responsibilities": "Brama API przyjmuje żądania z front endu i kieruje je do odpowiednich usług przez gRPC, RabbitMQ lub HTTP.",
           "rabbitmq_responsibilities": "Przenosi prośbę o token CV z bramy API do usługi treści, a następnie dostarcza odpowiedź.",
-          "content_service_responsibilities": "Dostarcza polską i angielską treść strony, wydaje jednorazowe tokeny do CV i przesyła właściwy plik PDF.",
+          "content_service_responsibilities": "Dostarcza treść PL/EN, zarządza kodami CV przez prywatne API, wydaje tokeny i przesyła PDF. Limity oraz historia kodów są w PostgreSQL.",
           "content_in_memory": "Treść w pamięci usługi",
           "content_cache_responsibilities": "Polska i angielska treść z plików JSON są wczytywane do pamięci przy starcie usługi. Nie jest to osobny serwis; pliki nie są odczytywane ponownie przy każdym żądaniu.",
           "captcha_service_responsibilities": "Przygotowuje zadanie antybotowe, sprawdza jego rozwiązanie, tworzy obraz CAPTCHA i weryfikuje wpisaną odpowiedź.",
-          "redis_responsibilities": "Przechowuje krótkotrwały stan zadań antybotowych, sesji CAPTCHA i tokenów CV. Atomowe operacje pilnują, aby dane jednorazowe nie zostały użyte ponownie."
+          "admin_responsibilities": "Oddzielna usługa Go renderuje panel, sprawdza hasło i TOTP, utrzymuje sesję oraz wywołuje prywatne API usługi treści do zarządzania kodami CV.",
+          "postgres_responsibilities": "Przechowuje w osobnych bazach konta administratorów oraz kody CV, limity, rezerwacje pobrań i historię zmian. Trwałe operacje wykonywane są w transakcjach.",
+          "redis_responsibilities": "Przechowuje krótkotrwały stan PoW, CAPTCHA i wydawania tokenów CV (baza 0) oraz sesje panelu i liczniki prób logowania (baza 1)."
         },
         "branches": {
           "render_polish_page": "Wyświetlenie polskiej wersji strony.",
@@ -505,10 +595,17 @@
           "wrong_access_code_rejected": "Błędny kod dostępu nie pozwala otrzymać tokenu.",
           "unsolved_captcha_rejected": "Nierozwiązana CAPTCHA blokuje wydanie tokenu.",
           "expired_captcha_token_rejected": "Wygasła sesja CAPTCHA blokuje wydanie tokenu.",
+          "cv_code_limit_rejected": "Wykorzystany limit kodu blokuje rezerwację pobrania, nawet gdy CAPTCHA jest poprawna.",
           "first_download_then_retry": "Pierwsze żądanie zwraca plik PDF. Ponowienie go z tym samym tokenem zwraca kod 410.",
           "language_mismatch_keeps_token": "Wybór języka niezgodnego z tokenem nie zużywa go.",
           "expired_token_rejected": "Pobranie jest odrzucane po upływie czasu ważności tokenu.",
           "missing_pdf_keeps_token": "Brak pliku PDF powoduje błąd, ale token pozostaje dostępny.",
+          "admin_login_success": "Poprawne hasło i aktualny kod TOTP tworzą sesję panelu.",
+          "admin_login_invalid": "Błędne hasło zwraca ogólny błąd bez utworzenia sesji.",
+          "admin_login_limited": "Po przekroczeniu limitu prób logowanie zostaje czasowo zablokowane.",
+          "admin_code_created": "Nowy kod, jego limit i zdarzenie utworzenia trafiają do bazy treści.",
+          "admin_code_deactivated": "Wyłączenie kodu unieważnia także oczekujące rezerwacje pobrania.",
+          "admin_history_shown": "Historia kodu wraca jako JSON, od najnowszych zdarzeń.",
           "browser_html_404": "Przeglądarka otrzymuje stronę HTML z kodem 404.",
           "api_json_404": "Klient API otrzymuje odpowiedź JSON z kodem 404."
         }
@@ -559,11 +656,15 @@
             },
             {
               "label": "",
-              "text": "Strona nie ma formularza kontaktowego, kont użytkowników ani newslettera. Podany na niej adres e-mail można skopiować lub użyć odnośnika do aplikacji pocztowej. Dopiero gdy wyślesz wiadomość, otrzymam Twój adres e-mail, jej treść oraz ewentualne załączniki. Wykorzystam je do prowadzenia korespondencji i udzielenia odpowiedzi."
+              "text": "Publiczna część strony nie ma formularza kontaktowego, rejestracji kont ani newslettera. Podany na niej adres e-mail można skopiować lub użyć odnośnika do aplikacji pocztowej. Dopiero gdy wyślesz wiadomość, otrzymam Twój adres e-mail, jej treść oraz ewentualne załączniki. Wykorzystam je do prowadzenia korespondencji i udzielenia odpowiedzi."
             },
             {
               "label": "",
-              "text": "Podstawą przetwarzania danych z logów, obsługi pobierania CV i korespondencji jest mój prawnie uzasadniony interes polegający na prowadzeniu i zabezpieczeniu strony oraz odpowiadaniu na wiadomości — art. 6 ust. 1 lit. f RODO. Wysłanie wiadomości jest dobrowolne; bez adresu zwrotnego nie będę mógł na nią odpowiedzieć."
+              "text": "Panel administracyjny jest przeznaczony dla uprawnionych osób. Przy próbie logowania przetwarzam adres IP, aby ograniczać liczbę prób i wykrywać nadużycia; żądanie jest też ujmowane w logach dostępu. W historii uwierzytelniania zapisuję udane logowania i nieudane próby dotyczące istniejących kont."
+            },
+            {
+              "label": "",
+              "text": "Podstawą przetwarzania danych z logów, zabezpieczenia panelu administracyjnego, obsługi pobierania CV i korespondencji jest mój prawnie uzasadniony interes polegający na prowadzeniu i zabezpieczeniu strony oraz odpowiadaniu na wiadomości - art. 6 ust. 1 lit. f RODO. Wysłanie wiadomości jest dobrowolne; bez adresu zwrotnego nie będę mógł na nią odpowiedzieć."
             }
           ]
         },
@@ -572,7 +673,7 @@
           "items": [
             {
               "label": "",
-              "text": "Logi dostępu do strony przechowuję nie dłużej niż 7 dni. Stan CAPTCHA i tokeny pobrania CV mają krótki czas ważności i wygasają automatycznie."
+              "text": "Logi dostępu do strony przechowuję nie dłużej niż 7 dni. Liczniki prób logowania wygasają po 15 minutach; historię logowań przechowuję przez okres działania panelu administracyjnego. Stan CAPTCHA i tokeny pobrania CV mają krótki czas ważności i wygasają automatycznie."
             },
             {
               "label": "",
@@ -585,7 +686,7 @@
           "items": [
             {
               "label": "",
-              "text": "Strona działa w infrastrukturze, którą administruję, z wykorzystaniem serwera VPS. W obsłudze strony uczestniczy dostawca tego serwera, a w obsłudze korespondencji — dostawca poczty elektronicznej. Mogą oni przetwarzać dane w zakresie potrzebnym do świadczenia swoich usług. Nie przekazuję danych odwiedzających podmiotom reklamowym."
+              "text": "Strona działa w infrastrukturze, którą administruję, z wykorzystaniem serwera VPS. W obsłudze strony uczestniczy dostawca tego serwera, a w obsłudze korespondencji - dostawca poczty elektronicznej. Mogą oni przetwarzać dane w zakresie potrzebnym do świadczenia swoich usług. Nie przekazuję danych odwiedzających podmiotom reklamowym."
             }
           ]
         },
@@ -594,7 +695,7 @@
           "items": [
             {
               "label": "",
-              "text": "Strona nie korzysta z plików cookie do celów analitycznych, reklamowych ani profilowania. Publiczne przeglądanie strony nie wymaga utworzenia konta ani logowania."
+              "text": "Strona nie korzysta z plików cookie do celów analitycznych, reklamowych ani profilowania. Publiczne przeglądanie strony nie wymaga konta ani logowania. Po zalogowaniu panel administracyjny używa wyłącznie niezbędnego pliku cookie do utrzymania sesji; powiązana sesja wygasa po 30 minutach bezczynności, najpóźniej po 12 godzinach."
             }
           ]
         },
@@ -674,6 +775,21 @@
       "error_cv_auth": {
         "title": "Błąd",
         "message": "Odmowa dostępu. Nieprawidłowy kod dostępu.",
+        "action": "Wróć na stronę główną"
+      },
+      "error_cv_code_expired": {
+        "title": "Błąd",
+        "message": "Kod dostępu do CV wygasł.",
+        "action": "Wróć na stronę główną"
+      },
+      "error_cv_code_inactive": {
+        "title": "Błąd",
+        "message": "Kod dostępu do CV został dezaktywowany.",
+        "action": "Wróć na stronę główną"
+      },
+      "error_cv_code_limit": {
+        "title": "Błąd",
+        "message": "Limit pobrań dla tego kodu został wyczerpany.",
         "action": "Wróć na stronę główną"
       },
       "error_cv_expired": {

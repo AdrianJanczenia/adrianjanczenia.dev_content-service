@@ -56,6 +56,7 @@ func (p *Process) Process(ctx context.Context, lang string) ([]byte, error) {
 	if content, ok := p.content[lang]; ok {
 		return content, nil
 	}
+
 	if content, ok := p.content[p.defaultLang]; ok {
 		return content, nil
 	}

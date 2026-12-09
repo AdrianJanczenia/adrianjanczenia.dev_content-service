@@ -9,7 +9,7 @@ import (
 )
 
 type TokenIssuer interface {
-	IssueToken(ctx context.Context, captchaID, lang, candidate string, passwordCorrect bool, ttl time.Duration) (cv_state.IssueStatus, string, error)
+	IssueToken(ctx context.Context, captchaID, lang, candidate string, codeCorrect bool, ttl time.Duration) (cv_state.IssueStatus, string, error)
 }
 
 type TokenGenerator interface {
@@ -26,14 +26,14 @@ func NewIssueTokenTask(issuer TokenIssuer, generator TokenGenerator, tokenTTL ti
 	return &IssueTokenTask{issuer: issuer, generator: generator, tokenTTL: tokenTTL}
 }
 
-func (t *IssueTokenTask) Execute(ctx context.Context, captchaID, lang string, passwordCorrect bool) (string, error) {
+func (t *IssueTokenTask) Execute(ctx context.Context, captchaID, lang string, codeCorrect bool) (string, error) {
 	for range 3 {
 		candidate, err := t.generator.Execute()
 		if err != nil {
 			return "", errors.ErrInternalServerError
 		}
 
-		status, token, err := t.issuer.IssueToken(ctx, captchaID, lang, candidate, passwordCorrect, t.tokenTTL)
+		status, token, err := t.issuer.IssueToken(ctx, captchaID, lang, candidate, codeCorrect, t.tokenTTL)
 		if err != nil {
 			return "", errors.ErrInternalServerError
 		}
@@ -47,8 +47,8 @@ func (t *IssueTokenTask) Execute(ctx context.Context, captchaID, lang string, pa
 			return "", errors.ErrCaptchaNotFound
 		case cv_state.CaptchaNotSolved:
 			return "", errors.ErrCaptchaNotSolved
-		case cv_state.InvalidPassword:
-			return "", errors.ErrInvalidPassword
+		case cv_state.InvalidCode:
+			return "", errors.ErrInvalidCode
 		case cv_state.NoTriesLeft:
 			return "", errors.ErrNoTriesLeft
 		case cv_state.UnsupportedLanguage:
@@ -57,5 +57,6 @@ func (t *IssueTokenTask) Execute(ctx context.Context, captchaID, lang string, pa
 			return "", errors.ErrInternalServerError
 		}
 	}
+
 	return "", errors.ErrInternalServerError
 }

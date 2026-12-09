@@ -3,7 +3,7 @@ local resultKey = KEYS[2]
 local candidateKey = KEYS[3]
 local priorTokenKey = KEYS[4]
 
-local passwordCorrect = ARGV[1] == '1'
+local codeCorrect = ARGV[1] == '1'
 local language = ARGV[2]
 local candidate = ARGV[3]
 local tokenTTL = tonumber(ARGV[4])
@@ -13,7 +13,7 @@ local expectedPriorToken = ARGV[7]
 
 local prior = redis.call('GET', resultKey)
 if prior then
-  if not passwordCorrect then return {'invalid_password', ''} end
+  if not codeCorrect then return {'invalid_code', ''} end
   if prior ~= expectedResult then return {'retry', prior} end
 
   local separator = string.find(prior, ':', 1, true)
@@ -36,7 +36,7 @@ if not raw then return {'not_found', ''} end
 local state = cjson.decode(raw)
 if not state.solved then return {'not_solved', ''} end
 
-if not passwordCorrect then
+if not codeCorrect then
   if redis.call('PTTL', captchaKey) <= 0 then return {'invalid_state', ''} end
   state.triesLeft = state.triesLeft - 1
   if state.triesLeft <= 0 then
@@ -44,7 +44,7 @@ if not passwordCorrect then
     return {'no_tries', ''}
   end
   redis.call('SET', captchaKey, cjson.encode(state), 'KEEPTTL')
-  return {'invalid_password', ''}
+  return {'invalid_code', ''}
 end
 
 if not tokenTTL or tokenTTL <= 0 then return {'invalid_state', ''} end

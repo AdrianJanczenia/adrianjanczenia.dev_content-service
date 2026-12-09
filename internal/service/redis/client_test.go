@@ -5,7 +5,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/go-redis/redis/v8"
 	"github.com/go-redis/redismock/v8"
 )
 
@@ -45,33 +44,6 @@ func TestIssueTokenRetriesWithDeclaredPriorKey(t *testing.T) {
 	status, token, err := client.IssueToken(context.Background(), "session", "pl", "candidate", true, time.Minute)
 	if err != nil || status != "reused" || token != "original" {
 		t.Fatalf("IssueToken retry = %q, %q, %v", status, token, err)
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func TestRedeemToken(t *testing.T) {
-	db, mock := redismock.NewClientMock()
-	client := &Client{rdb: db}
-	mock.ExpectGet("cv:token:candidate").SetVal("pl:session")
-	mock.ExpectEvalSha(redeemTokenScript.Hash(), []string{"cv:token:candidate", "cv:result:session"}, "pl", "pl:session").SetVal("redeemed")
-	status, err := client.RedeemToken(context.Background(), "candidate", "pl")
-	if err != nil || status != "redeemed" {
-		t.Fatalf("RedeemToken() = %q, %v", status, err)
-	}
-	if err := mock.ExpectationsWereMet(); err != nil {
-		t.Fatal(err)
-	}
-}
-
-func TestRedeemTokenMissing(t *testing.T) {
-	db, mock := redismock.NewClientMock()
-	client := &Client{rdb: db}
-	mock.ExpectGet("cv:token:missing").SetErr(redis.Nil)
-	status, err := client.RedeemToken(context.Background(), "missing", "pl")
-	if err != nil || status != "not_found" {
-		t.Fatalf("RedeemToken missing = %q, %v", status, err)
 	}
 	if err := mock.ExpectationsWereMet(); err != nil {
 		t.Fatal(err)

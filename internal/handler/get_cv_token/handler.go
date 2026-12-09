@@ -10,7 +10,7 @@ import (
 )
 
 type GetCVTokenProcess interface {
-	Process(ctx context.Context, password, lang, captchaID string) (string, error)
+	Process(ctx context.Context, code, lang, captchaID string) (string, error)
 }
 
 type Handler struct {
@@ -18,7 +18,7 @@ type Handler struct {
 }
 
 type requestPayload struct {
-	Password  string `json:"password"`
+	Code      string `json:"code"`
 	Lang      string `json:"lang"`
 	CaptchaID string `json:"captchaId"`
 }
@@ -40,12 +40,11 @@ func (c *Handler) Handle(ctx context.Context, d amqp091.Delivery) (any, error) {
 		return responsePayload{Error: appErrors.ErrInvalidInput.Slug}, nil
 	}
 
-	token, err := c.getCVTokenProcess.Process(ctx, req.Password, req.Lang, req.CaptchaID)
+	token, err := c.getCVTokenProcess.Process(ctx, req.Code, req.Lang, req.CaptchaID)
 
 	response := responsePayload{}
 	if err != nil {
-		var appErr *appErrors.AppError
-		if errors.As(err, &appErr) {
+		if appErr, ok := errors.AsType[*appErrors.AppError](err); ok {
 			response.Error = appErr.Slug
 		} else {
 			response.Error = appErrors.ErrInternalServerError.Slug

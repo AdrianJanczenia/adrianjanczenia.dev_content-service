@@ -15,6 +15,7 @@ func NewClient(redisURL string) (*Client, error) {
 	if err != nil {
 		return nil, err
 	}
+
 	rdb := redis.NewClient(opts)
 
 	return &Client{rdb: rdb}, nil

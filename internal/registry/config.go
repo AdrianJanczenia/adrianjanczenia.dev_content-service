@@ -47,6 +47,13 @@ type Config struct {
 	Redis struct {
 		URL string
 	}
+	Postgres struct {
+		Host, Database, User, Password, SSLMode string
+		Port                                    uint16
+	}
+	AdminAPI struct {
+		Token string
+	}
 	RabbitMQ struct {
 		URL       string
 		Consumers struct {
@@ -59,9 +66,9 @@ type Config struct {
 		Files       map[string]string
 	}
 	Cv struct {
-		Password string
-		TokenTTL time.Duration
-		Files    map[string]string `yaml:"files"`
+		CodeHashKey string
+		TokenTTL    time.Duration
+		Files       map[string]string `yaml:"files"`
 	}
 	Captcha struct {
 		TtlMinutes int `yaml:"ttlMinutes"`
@@ -83,6 +90,17 @@ func LoadConfig() (*Config, error) {
 		Redis struct {
 			URL string `yaml:"url"`
 		} `yaml:"redis"`
+		Postgres struct {
+			Host     string `yaml:"host"`
+			Port     uint16 `yaml:"port"`
+			Database string `yaml:"database"`
+			User     string `yaml:"user"`
+			Password string `yaml:"password"`
+			SSLMode  string `yaml:"sslMode"`
+		} `yaml:"postgres"`
+		AdminAPI struct {
+			Token string `yaml:"token"`
+		} `yaml:"adminApi"`
 		RabbitMQ struct {
 			URL       string `yaml:"url"`
 			Consumers struct {
@@ -95,9 +113,9 @@ func LoadConfig() (*Config, error) {
 			Files       map[string]string `yaml:"files"`
 		} `yaml:"content"`
 		Cv struct {
-			Password string            `yaml:"password"`
-			TokenTTL int               `yaml:"tokenTTLSeconds"`
-			Files    map[string]string `yaml:"files"`
+			CodeHashKey string            `yaml:"codeHashKey"`
+			TokenTTL    int               `yaml:"tokenTTLSeconds"`
+			Files       map[string]string `yaml:"files"`
 		} `yaml:"cv"`
 		Captcha struct {
 			TtlMinutes int `yaml:"ttlMinutes"`
@@ -128,19 +146,32 @@ func LoadConfig() (*Config, error) {
 	cfg.Infrastructure.Retry.MaxAttempts = yc.Infrastructure.Retry.MaxAttempts
 	cfg.Infrastructure.Retry.DelaySeconds = time.Duration(yc.Infrastructure.Retry.DelaySeconds) * time.Second
 	cfg.Redis.URL = yc.Redis.URL
+	cfg.Postgres.Host = yc.Postgres.Host
+	cfg.Postgres.Port = yc.Postgres.Port
+	cfg.Postgres.Database = yc.Postgres.Database
+	cfg.Postgres.User = yc.Postgres.User
+	cfg.Postgres.Password = yc.Postgres.Password
+	cfg.Postgres.SSLMode = yc.Postgres.SSLMode
+	cfg.AdminAPI.Token = yc.AdminAPI.Token
 	cfg.RabbitMQ.URL = yc.RabbitMQ.URL
 	cfg.RabbitMQ.Consumers = yc.RabbitMQ.Consumers
 	cfg.RabbitMQ.Topology = yc.RabbitMQ.Topology
 	cfg.Content.DefaultLang = yc.Content.DefaultLang
 	cfg.Content.Files = yc.Content.Files
-	cfg.Cv.Password = yc.Cv.Password
+	cfg.Cv.CodeHashKey = yc.Cv.CodeHashKey
 	cfg.Cv.TokenTTL = time.Duration(yc.Cv.TokenTTL) * time.Second
 	cfg.Cv.Files = yc.Cv.Files
 	cfg.Captcha.TtlMinutes = yc.Captcha.TtlMinutes
 
-	overrideFromEnv("CV_PASSWORD", &cfg.Cv.Password)
 	overrideFromEnv("REDIS_URL", &cfg.Redis.URL)
 	overrideFromEnv("RABBITMQ_URL", &cfg.RabbitMQ.URL)
+	overrideFromEnv("PGHOST", &cfg.Postgres.Host)
+	overrideFromEnv("PGDATABASE", &cfg.Postgres.Database)
+	overrideFromEnv("PGUSER", &cfg.Postgres.User)
+	overrideFromEnv("PGSSLMODE", &cfg.Postgres.SSLMode)
+	overrideFromEnv("PGPASSWORD", &cfg.Postgres.Password)
+	overrideFromEnv("CONTENT_ADMIN_API_TOKEN", &cfg.AdminAPI.Token)
+	overrideFromEnv("CV_CODE_HMAC_KEY", &cfg.Cv.CodeHashKey)
 
 	return cfg, nil
 }

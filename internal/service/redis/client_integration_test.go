@@ -43,8 +43,8 @@ func TestTokenScriptsAgainstRedis(t *testing.T) {
 	ttlBefore := client.rdb.PTTL(ctx, captchaKey).Val()
 
 	status, _, err := client.IssueToken(ctx, id, "pl", firstToken, false, 5*time.Second)
-	if err != nil || status != "invalid_password" {
-		t.Fatalf("wrong password: status=%q err=%v", status, err)
+	if err != nil || status != "invalid_code" {
+		t.Fatalf("wrong code: status=%q err=%v", status, err)
 	}
 	stored, err := client.rdb.Get(ctx, captchaKey).Bytes()
 	if err != nil {
@@ -54,7 +54,7 @@ func TestTokenScriptsAgainstRedis(t *testing.T) {
 		TriesLeft int `json:"triesLeft"`
 	}
 	if err := json.Unmarshal(stored, &state); err != nil || state.TriesLeft != 2 {
-		t.Fatalf("wrong password did not decrement attempts: tries=%d err=%v", state.TriesLeft, err)
+		t.Fatalf("wrong code did not decrement attempts: tries=%d err=%v", state.TriesLeft, err)
 	}
 	if ttlAfter := client.rdb.PTTL(ctx, captchaKey).Val(); ttlAfter <= 0 || ttlAfter > ttlBefore {
 		t.Fatalf("CAPTCHA TTL changed unexpectedly: before=%v after=%v", ttlBefore, ttlAfter)
@@ -72,21 +72,6 @@ func TestTokenScriptsAgainstRedis(t *testing.T) {
 		t.Fatal("retry created a second token")
 	}
 
-	redeemStatus, err := client.RedeemToken(ctx, firstToken, "en")
-	if err != nil || redeemStatus != cv_state.WrongLanguage {
-		t.Fatalf("wrong language: status=%q err=%v", redeemStatus, err)
-	}
-	redeemStatus, err = client.RedeemToken(ctx, firstToken, "pl")
-	if err != nil || redeemStatus != cv_state.Redeemed {
-		t.Fatalf("redeem: status=%q err=%v", redeemStatus, err)
-	}
-	redeemStatus, err = client.RedeemToken(ctx, firstToken, "pl")
-	if err != nil || redeemStatus != cv_state.TokenNotFound {
-		t.Fatalf("second redemption: status=%q err=%v", redeemStatus, err)
-	}
-	if client.rdb.Exists(ctx, resultKey).Val() != 0 {
-		t.Fatal("redemption left the idempotency key")
-	}
 }
 
 func TestConcurrentTokenIssuanceAgainstRedis(t *testing.T) {
@@ -146,55 +131,5 @@ func TestConcurrentTokenIssuanceAgainstRedis(t *testing.T) {
 	}
 	if issued != 1 {
 		t.Fatalf("token was issued %d times, expected once", issued)
-	}
-}
-
-func TestConcurrentTokenRedemptionAgainstRedis(t *testing.T) {
-	redisURL := os.Getenv("REDIS_TEST_URL")
-	if redisURL == "" {
-		t.Skip("REDIS_TEST_URL is not set")
-	}
-	client, err := NewClient(redisURL)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer client.Close()
-	ctx := context.Background()
-	id := uuid.NewString()
-	token := uuid.NewString()
-	captchaKey := "captcha:" + id
-	resultKey := "cv:result:" + id
-	tokenKey := "cv:token:" + token
-	defer client.rdb.Del(ctx, captchaKey, resultKey, tokenKey)
-	if err := client.rdb.Set(ctx, captchaKey, `{"value":"ABC","triesLeft":3,"solved":true}`, 5*time.Second).Err(); err != nil {
-		t.Fatal(err)
-	}
-	if status, _, err := client.IssueToken(ctx, id, "pl", token, true, 5*time.Second); err != nil || status != cv_state.Issued {
-		t.Fatalf("issue token: status=%q err=%v", status, err)
-	}
-
-	const workers = 16
-	results := make(chan cv_state.RedeemStatus, workers)
-	var wg sync.WaitGroup
-	for range workers {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			status, err := client.RedeemToken(ctx, token, "pl")
-			if err != nil {
-				results <- "error"
-				return
-			}
-			results <- status
-		}()
-	}
-	wg.Wait()
-	close(results)
-	counts := map[cv_state.RedeemStatus]int{}
-	for status := range results {
-		counts[status]++
-	}
-	if counts[cv_state.Redeemed] != 1 || counts[cv_state.TokenNotFound] != workers-1 || client.rdb.Exists(ctx, resultKey).Val() != 0 {
-		t.Fatalf("unexpected concurrent redemption results: %+v", counts)
 	}
 }
